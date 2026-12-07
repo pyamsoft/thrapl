@@ -84,8 +84,7 @@ like the following:
 The _-G --get_ option can be called by a normal user.
 
 The _-S --set_ option can only be called by a user with root permissions, and
-takes either a `<pl1>:<pl2>` pair, or one or both of `--pl1 <value>` and
-`--pl2 <value>`.
+takes one or both of `--pl1 <value>` and `--pl2 <value>`.
 
 The _-S --set_ option operates on the concept of watts being the base unit,
 while the sysfs device class layer uses microwatts. The thrapl tool will
@@ -93,7 +92,6 @@ automatically convert your watt value to microwatts.
 
 This means that you would call something like:
 ```
-# thrapl -S 35:60
 # thrapl -S --pl1 35
 # thrapl -S --pl2 60
 # thrapl -S --pl1 35 --pl2 60
@@ -115,8 +113,8 @@ overwritten by another system component.
 
 ### systemd
 
-The systemd units are templates which take the `<pl1>:<pl2>` value as their
-instance name. For example, to set PL1 to 35 watts and PL2 to 60 watts at
+The systemd unit is a template which takes a `<pl1>:<pl2>` value as its
+instance name and passes it to thrapl as `--pl1 <pl1> --pl2 <pl2>`. For example, to set PL1 to 35 watts and PL2 to 60 watts at
 boot and again on resume from sleep:
 ```
 # systemctl enable thrapl@35:60.service thrapl-sleep@35:60.service

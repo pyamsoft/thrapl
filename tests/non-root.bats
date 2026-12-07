@@ -100,17 +100,17 @@ _assert_unchanged() {
 }
 
 @test "-G and -S can not be combined" {
-  tr_run nonroot -G -S 35:60
+  tr_run nonroot -G -S --pl1 35
   [ "${status}" -ne 0 ]
   [[ "${output}" == *"Cannot use --set mode when already in --get mode"* ]]
 
-  tr_run nonroot -S 35:60 -G
+  tr_run nonroot -S --pl1 35 -G
   [ "${status}" -ne 0 ]
   [[ "${output}" == *"Cannot use --get mode when already in --set mode"* ]]
 }
 
 @test "-S with valid values is blocked by the root check" {
-  for args in "-S 40:70" "--set 40:70" "-S --pl1 40" "-S --pl2 70" "-S --pl1 40 --pl2 70" "-dS 40:70"; do
+  for args in "--set --pl1 40" "-S --pl1 40" "-S --pl2 70" "-S --pl1 40 --pl2 70" "-dS --pl1 40 --pl2 70"; do
     # shellcheck disable=SC2086
     tr_run nonroot ${args}
     [ "${status}" -ne 0 ]
@@ -123,36 +123,34 @@ _assert_unchanged() {
 @test "-S without a value is rejected" {
   tr_run nonroot -S
   [ "${status}" -ne 0 ]
-  [[ "${output}" == *"--set requires <pl1:pl2>, --pl1 <value>, or --pl2 <value>"* ]]
+  [[ "${output}" == *"--set requires --pl1 <value>, --pl2 <value>, or both"* ]]
   [[ "${output}" != *"You must be root."* ]]
 }
 
-@test "-S rejects a malformed <pl1:pl2>" {
-  for value in 35 :60 35:; do
-    tr_run nonroot -S "${value}"
+@test "-S no longer accepts <pl1:pl2>" {
+  for args in "-S 35:60" "--set 35:60" "-dS 35:60"; do
+    # shellcheck disable=SC2086
+    tr_run nonroot ${args}
     [ "${status}" -ne 0 ]
-    [[ "${output}" == *"Set value must be <pl1:pl2>, got: ${value}"* ]]
+    [[ "${output}" == *"--set requires --pl1 <value>, --pl2 <value>, or both"* ]]
     [[ "${output}" != *"You must be root."* ]]
   done
 
-  tr_run nonroot -S 35:60:70
+  _assert_unchanged
+}
+
+@test "-S rejects non-numeric values" {
+  tr_run nonroot -S --pl2 60:70
   [ "${status}" -ne 0 ]
   [[ "${output}" == *"You must provide a PL2 numeric value in whole watts: (60:70)"* ]]
   [[ "${output}" != *"You must be root."* ]]
 
-  tr_run nonroot -S abc:60
+  tr_run nonroot -S --pl1 abc
   [ "${status}" -ne 0 ]
   [[ "${output}" == *"You must provide a PL1 numeric value in whole watts: (abc)"* ]]
   [[ "${output}" != *"You must be root."* ]]
 
   _assert_unchanged
-}
-
-@test "-S rejects <pl1:pl2> combined with --pl1 or --pl2" {
-  tr_run nonroot -S 35:60 --pl1 30
-  [ "${status}" -ne 0 ]
-  [[ "${output}" == *"Cannot combine <pl1:pl2> with --pl1 or --pl2"* ]]
-  [[ "${output}" != *"You must be root."* ]]
 }
 
 @test "--pl1 and --pl2 require a value" {
@@ -181,7 +179,7 @@ _assert_unchanged() {
 }
 
 @test "-S rejects PL1 greater than PL2" {
-  tr_run nonroot -S 60:35
+  tr_run nonroot -S --pl1 60 --pl2 35
   [ "${status}" -ne 0 ]
   [[ "${output}" == *"PL1 (60W) can not be greater than PL2 (35W)"* ]]
   [[ "${output}" != *"You must be root."* ]]
@@ -240,7 +238,7 @@ _assert_unchanged() {
   [ "${status}" -ne 0 ]
   [[ "${output}" == *"PL1 value out of range: (0) must be at least 1W"* ]]
 
-  tr_run nonroot -S 000:60
+  tr_run nonroot -S --pl1 000 --pl2 60
   [ "${status}" -ne 0 ]
   [[ "${output}" == *"PL1 value out of range: (0) must be at least 1W"* ]]
   _assert_unchanged

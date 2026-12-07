@@ -163,16 +163,15 @@ action:
 
     [command]
     -G | --get               Access current intel_rapl values
-    -S | --set [pl1:pl2]     Modify current intel_rapl values
+    -S | --set               Modify current intel_rapl values
 
 in SET mode:
-    <pl1:pl2>                Modify the PL1 and PL2 values
     --pl1 <value>            Modify PL1 value (normal/sustained)
     --pl2 <value>            Modify PL2 value (turbo/burst)
 
 examples:
 
-    # thrapl -S 35:60
+    # thrapl -S --pl1 35 --pl2 60
     Running as root, Set the intel_rapl PL1 to 35W and PL2 to 60W
 
     # thrapl -S --pl2 60
@@ -625,7 +624,6 @@ main() {
   main__opt_set_pl2_value=""
   main__opt_set_pl2_wattage=""
 
-  main__opt_set_composite_value=""
   main__opt_set_next=""
 
   # While risky to call eval, this is one way to
@@ -662,16 +660,6 @@ main() {
             else
               _log_all "Set operation exec_mode to SET"
               main__exec_mode="${EXEC_MODE_SET}"
-
-              eval main__opt_set_next="\${${OPTIND}}"
-              case "${main__opt_set_next}" in
-              -* | '') ;;
-              *)
-                main__opt_set_composite_value="${main__opt_set_next}"
-                _log_all "Composite set: %s" "${main__opt_set_composite_value}"
-                ;;
-              esac
-              unset main__opt_set_next
             fi
             ;;
           debug)
@@ -745,16 +733,6 @@ main() {
           else
             _log_all "Set operation exec_mode to SET"
             main__exec_mode="${EXEC_MODE_SET}"
-
-            eval main__opt_set_next="\${${OPTIND}}"
-            case "${main__opt_set_next}" in
-            -* | '') ;;
-            *)
-              main__opt_set_composite_value="${main__opt_set_next}"
-              _log_all "Composite set: %s" "${main__opt_set_composite_value}"
-              ;;
-            esac
-            unset main__opt_set_next
           fi
           ;;
         d)
@@ -795,28 +773,8 @@ main() {
     do_get || return 1
     ;;
   "${EXEC_MODE_SET}")
-    if [ -n "${main__opt_set_composite_value}" ]; then
-      if [ -n "${main__opt_set_pl1_value}" ] || [ -n "${main__opt_set_pl2_value}" ]; then
-        _elog_quiet "Cannot combine <pl1:pl2> with --pl1 or --pl2"
-        return 1
-      fi
-
-      # Easy split at the :
-      main__opt_set_pl1_value="${main__opt_set_composite_value%%:*}"
-      main__opt_set_pl2_value="${main__opt_set_composite_value#*:}"
-
-      if [ "${main__opt_set_pl1_value}" = "${main__opt_set_composite_value}" ] ||
-        [ -z "${main__opt_set_pl1_value}" ] ||
-        [ -z "${main__opt_set_pl2_value}" ]; then
-        _elog_quiet "Set value must be <pl1:pl2>, got: %s" "${main__opt_set_composite_value}"
-        _elog_quiet 'For example: 35:60 -> "PL1 35 Watts, PL2 60 Watts"'
-        _elog_quiet "Use --pl1 or --pl2 to modify only one value"
-        return 1
-      fi
-    fi
-
     if [ -z "${main__opt_set_pl1_value}" ] && [ -z "${main__opt_set_pl2_value}" ]; then
-      _elog_quiet "--set requires <pl1:pl2>, --pl1 <value>, or --pl2 <value>"
+      _elog_quiet "--set requires --pl1 <value>, --pl2 <value>, or both"
       return 1
     fi
 
@@ -864,8 +822,6 @@ main() {
 
   unset main__opt_set_pl2_value
   unset main__opt_set_pl2_wattage
-
-  unset main__opt_set_composite_value
 
   _log_all "Exit: Success"
   return 0
