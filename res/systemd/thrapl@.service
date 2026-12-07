@@ -23,6 +23,14 @@ After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate
 [Service]
 Type=oneshot
 ExecStartPre=/usr/bin/sleep 5
+# Amazing systemd bullshit :)
+#
+# Since the %i input is something like 25:50
+# We must use the shell to split it up
+# BUT since systemd parses `%` and `$` we must double up to escape
+# the dollar sign so it is left for the shell itself to interpret :)
+#
+# Then we double pass thrapl because of this fun exec syntax. Yay exec.
 ExecStart=/bin/sh -c 'IFS=:; set -- $$1; exec %PREFIX%/bin/thrapl -S --pl1 "$$1" --pl2 "$$2"' thrapl %i
 
 [Install]
