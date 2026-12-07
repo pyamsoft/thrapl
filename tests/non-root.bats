@@ -234,3 +234,28 @@ _assert_unchanged() {
   [[ "${output}" == *"PL1 value out of range"* ]]
   [[ "${output}" != *"You must be root."* ]]
 }
+
+@test "-S rejects a 0W value" {
+  tr_run nonroot -S --pl1 0
+  [ "${status}" -ne 0 ]
+  [[ "${output}" == *"PL1 value out of range: (0) must be at least 1W"* ]]
+
+  tr_run nonroot -S 000:60
+  [ "${status}" -ne 0 ]
+  [[ "${output}" == *"PL1 value out of range: (0) must be at least 1W"* ]]
+  _assert_unchanged
+}
+
+@test "-S rejects a single PL that crosses the current other PL in the mmio domain" {
+  tr_add_rapl "intel-rapl-mmio:0" 1 50000000 "${_PL2}" "${_PL4}"
+
+  tr_run nonroot -S --pl2 40
+  [ "${status}" -ne 0 ]
+  [[ "${output}" == *"PL1 (50W) can not be greater than PL2 (40W) in intel-rapl-mmio:0"* ]]
+}
+
+@test "SYSTEM_INTEL_RAPL_NUM must be a number" {
+  SYSTEM_INTEL_RAPL_NUM="0/../intel-rapl:0" tr_run nonroot -G
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *"SYSTEM_INTEL_RAPL_NUM must be a number"* ]]
+}

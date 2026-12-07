@@ -565,6 +565,53 @@ _verify_pl_value() {
 }
 
 ##
+# Verify PL1 <= PL2 within a rapl domain after the requested writes
+# A PL that is not requested resolves to the current value of that domain
+#
+# $1 the rapl domain directory
+# $2 requested PL1 wattage, may be empty
+# $3 requested PL2 wattage, may be empty
+_verify_pl_order() {
+  verify_order__dir="$1"
+
+  if [ ! -d "${verify_order__dir}" ]; then
+    _log_verbose "Skip order check for missing rapl domain: %s" "${verify_order__dir}"
+    unset verify_order__dir
+    return 0
+  fi
+
+  verify_order__pl1="${2:-$(cat "${verify_order__dir}/${SYSTEM_INTEL_RAPL_PL1}" 2>/dev/null)}"
+  verify_order__pl2="${3:-$(cat "${verify_order__dir}/${SYSTEM_INTEL_RAPL_PL2}" 2>/dev/null)}"
+
+  if ! is_digits "${verify_order__pl1}" || ! is_digits "${verify_order__pl2}"; then
+    _log_verbose "Skip order check for unreadable rapl domain: %s" "${verify_order__dir}"
+    unset verify_order__dir
+    unset verify_order__pl1
+    unset verify_order__pl2
+    return 0
+  fi
+
+  _log_all 'Verify %s PL1 %s <= PL2 %s' \
+    "${verify_order__dir##*/}" "${verify_order__pl1}" "${verify_order__pl2}"
+  if [ "${verify_order__pl1}" -gt "${verify_order__pl2}" ]; then
+    _elog_quiet "PL1 (%sW) can not be greater than PL2 (%sW) in %s" \
+      "$(_wattage_to_value "${verify_order__pl1}")" \
+      "$(_wattage_to_value "${verify_order__pl2}")" \
+      "${verify_order__dir##*/}"
+
+    unset verify_order__dir
+    unset verify_order__pl1
+    unset verify_order__pl2
+    return 1
+  fi
+
+  unset verify_order__dir
+  unset verify_order__pl1
+  unset verify_order__pl2
+  return 0
+}
+
+##
 # The main function of the script
 #
 # Only supported on intel_rapl enabled platforms
@@ -792,22 +839,13 @@ main() {
       main__opt_set_pl2_wattage="$(_value_to_wattage "${main__opt_set_pl2_value}")"
     fi
 
-    # Final check, resolve the current value if we are NOT requesting to set a PL#
-    # Then check that PL1 < PL2
-    main__final_pl1_wattage="${main__opt_set_pl1_wattage:-$(cat "${SYSTEM_INTEL_RAPL_DIR}/${SYSTEM_INTEL_RAPL_PL1}")}"
-    main__final_pl2_wattage="${main__opt_set_pl2_wattage:-$(cat "${SYSTEM_INTEL_RAPL_DIR}/${SYSTEM_INTEL_RAPL_PL2}")}"
-    _log_all 'Verify PL1 %s <= PL2 %s' "${main__final_pl1_wattage}" "${main__final_pl2_wattage}"
-    if [ "${main__final_pl1_wattage}" -gt "${main__final_pl2_wattage}" ]; then
-      _elog_quiet "PL1 (%sW) can not be greater than PL2 (%sW)" \
-        "$(_wattage_to_value "${main__final_pl1_wattage}")" \
-        "$(_wattage_to_value "${main__final_pl2_wattage}")"
-
-      unset main__final_pl1_wattage
-      unset main__final_pl2_wattage
-      return 1
-    fi
-    unset main__final_pl1_wattage
-    unset main__final_pl2_wattage
+    for main__verify_dir in "${SYSTEM_INTEL_RAPL_DIR}" "${SYSTEM_INTEL_RAPL_MMIO_DIR}"; do
+      if ! _verify_pl_order "${main__verify_dir}" "${main__opt_set_pl1_wattage}" "${main__opt_set_pl2_wattage}"; then
+        unset main__verify_dir
+        return 1
+      fi
+    done
+    unset main__verify_dir
 
     # Let's go go go !
     do_set \
@@ -858,6 +896,10 @@ readonly EXEC_MODE_SET=2
 #
 # The MMIO domain is optional, not all platforms have one
 # If MMIO exists, the rapl picks the lowest number out of BOTH destinations.
+if [ -n "${SYSTEM_INTEL_RAPL_NUM}" ] && ! is_digits "${SYSTEM_INTEL_RAPL_NUM}"; then
+  _elog_quiet "SYSTEM_INTEL_RAPL_NUM must be a number: (%s)" "${SYSTEM_INTEL_RAPL_NUM}"
+  exit 1
+fi
 readonly SYSTEM_INTEL_RAPL_DIR="/sys/class/powercap/intel-rapl:${SYSTEM_INTEL_RAPL_NUM:-0}"
 readonly SYSTEM_INTEL_RAPL_MMIO_DIR="/sys/class/powercap/intel-rapl-mmio:${SYSTEM_INTEL_RAPL_NUM:-0}"
 readonly SYSTEM_INTEL_RAPL_ENABLED="enabled"
