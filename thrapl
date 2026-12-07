@@ -537,6 +537,15 @@ _verify_pl_value() {
   # normalize before the range check and the conversion below
   verify__pl_value="$(_strip_leading_zeros "${verify__pl_value}")"
 
+  if [ "${verify__pl_value}" -eq 0 ]; then
+    _elog_quiet "%s value out of range: (%s) must be at least 1W" \
+      "${verify__pl_name}" "${verify__pl_value}"
+
+    unset verify__pl_value
+    unset verify__pl_name
+    return 1
+  fi
+
   # Please don't try to break your PC
   _log_all 'Verify %s value %s <= %s' \
     "${verify__pl_name}" "${verify__pl_value}" "${SYSTEM_MAX_SET_VALUE}"
